@@ -1180,6 +1180,23 @@ mod tests {
         assert_eq!(computed, 3);
     }
 
+    /// Each English spells its own way with the shipped data, and each marks a misspelled word.
+    #[test]
+    fn each_english_spells_its_own_way() {
+        use wordcraft_proof::{ProofLang, check_spelling_in};
+        if crate::tests::no_language_data("each_english_spells_its_own_way") {
+            return;
+        }
+        let wrong = |text: &str, lang| check_spelling_in(text, lang).len();
+        for lang in [ProofLang::EnCa, ProofLang::EnGb] {
+            assert_eq!(wrong("colour centre", lang), 0, "{lang:?}");
+        }
+        assert_eq!(wrong("color center", ProofLang::En), 0);
+        for lang in [ProofLang::En, ProofLang::EnCa, ProofLang::EnGb] {
+            assert_eq!(wrong("recieve", lang), 1, "{lang:?} marks a misspelled word");
+        }
+    }
+
     #[test]
     fn the_default_build_embeds_only_english() {
         const CARRY_OVER: [&str; 5] = ["de", "pl", "pt", "it", "ru"];

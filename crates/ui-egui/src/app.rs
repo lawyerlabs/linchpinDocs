@@ -119,6 +119,7 @@ impl WordApp {
             print_gen: 0,
             updates_rt: updates_ui::Runtime::default(),
             font_notice_seen: Vec::new(),
+            hosted: false,
             font_notices: false,
             packs_rt: Default::default(),
             control: None,

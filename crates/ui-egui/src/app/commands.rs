@@ -39,6 +39,10 @@ impl WordApp {
     /// Close, Envelopes, Labels and Finish & Merge on a document with unsaved changes first ask
     /// Save / Don't Save / Cancel, and the command runs once that is answered (`ui.saveChanges`).
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        if let Some(refusal) = self.hosted_refusal(id, &params) {
+            self.status(refusal.clone());
+            return Err(refusal);
+        }
         if id == "file.close"
             && let Some(result) = self.raise_closing()
         {
@@ -239,6 +243,9 @@ impl WordApp {
 
     fn execute_command(&mut self, id: &str, params: Value, bitmap_if_empty: bool) -> Result<Value, String> {
         self.clear_command_targets(id);
+        if let Some(refusal) = self.hosted_refusal(id, &params) {
+            return Err(refusal);
+        }
         if let Some(error) = self.document_required_error(id) {
             return Err(error);
         }

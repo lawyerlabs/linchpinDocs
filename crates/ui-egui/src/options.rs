@@ -317,6 +317,7 @@ impl PreferencesModel for OptionsModel<'_> {
         use crate::scroll::ScrollSpeed;
         use crate::theme::{Animations, Appearance};
         let app = &*self.app;
+        let hosted = app.is_hosted();
         let s = &self.strings;
         let prefs = &app.session.prefs;
         let marks = prefs.marks;
@@ -354,12 +355,13 @@ impl PreferencesModel for OptionsModel<'_> {
                         b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
-                        b("general.showCommunity", tl!("Show the community button in the title bar"), app.ui.show_discord),
+                        b("general.showCommunity", tl!("Show the community button in the title bar"), app.ui.show_discord).visible(!hosted),
                         b(
                             "general.fontDownloadNotice",
                             tl!("Tell me when a document's missing fonts can be downloaded"),
                             app.ui.font_download_notice,
-                        ),
+                        )
+                        .visible(!hosted),
                         RowSpec::new("general.defaultApp", "", RowKind::CustomRows)
                             .keywords(tl!("Make WordCraft the default for Word documents…"))
                             .visible(can_default),
@@ -367,7 +369,7 @@ impl PreferencesModel for OptionsModel<'_> {
                 ),
                 GroupSpec::new(
                     Some(tl!("Start-up")),
-                    vec![b("general.startScreen", tl!("Show the Start screen when WordCraft starts"), app.ui.start_screen).help(tl!(
+                    vec![b("general.startScreen", tl!("Show the Start screen when WordCraft starts"), app.ui.start_screen).visible(!hosted).help(tl!(
                         "On: WordCraft opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document."
                     ))],
                 ),
@@ -650,7 +652,11 @@ impl PreferencesModel for OptionsModel<'_> {
         let advanced = page_of("advanced", tl!("Advanced"), groups);
 
         let agents = PageSpec::custom("agents", tl!("Agents"));
-        vec![general, display, proofing, save, language, accessibility, advanced, agents]
+        let mut pages = vec![general, display, proofing, save, language, accessibility, advanced];
+        if !hosted {
+            pages.push(agents);
+        }
+        pages
     }
 
     fn set(&mut self, key: &str, value: PrefValue) {

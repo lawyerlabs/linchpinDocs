@@ -121,9 +121,31 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
         .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
 }
 
+/// The About tab of an editor in a host page ([`crate::hosted`]): the product's name, what the
+/// editor is made from, and the licence notice, with no link out of the page.
+fn hosted_about_info() -> AboutInfo {
+    let mut info = about_info_for(crate::os_window::LaunchIdentity::Stable, option_env!("WORDCRAFT_BUILD_SHA"));
+    info.app_name = crate::hosted::PRODUCT.into();
+    info.blurb = "The document editor in Linchpin.\nA modified version of WordCraft, the open-source word processor from the ArtCraft team.".into();
+    info.links.clear();
+    info
+}
+
+/// `credits` with every contributor named alone, without the link to their profile.
+pub(crate) fn without_profiles(credits: Credits) -> Credits {
+    let mut contributors = credits.contributors.into_owned();
+    for contributor in &mut contributors {
+        contributor.profile = None;
+    }
+    Credits::new(contributors, credits.models, credits.total_commits)
+}
+
 /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name
 /// table of the dialogs opens it for `about`, `contributors`, `models` and `languageData`.
-pub(crate) fn about(tab: AboutTab) -> HostedAbout {
+pub(crate) fn about(tab: AboutTab, hosted: bool) -> HostedAbout {
+    if hosted {
+        return HostedAbout::new(hosted_about_info(), without_profiles(credits())).app_tab(language_data_tab()).tab(tab).layout(AboutLayout::Listed);
+    }
     // PLAN: assumed `HostedAbout::layout(self, AboutLayout) -> Self` (look-dialogs-b framework fix)
     HostedAbout::new(about_info(), credits()).app_tab(language_data_tab()).tab(tab).layout(AboutLayout::Listed)
 }
@@ -201,7 +223,7 @@ mod tests {
         let shown_host = Rc::clone(&host);
         let mut fixture = Fixture::new(move |ui| shown_host.borrow_mut().run(ui));
         fixture.room(wide);
-        host.borrow_mut().open(about(AboutTab::Models));
+        host.borrow_mut().open(about(AboutTab::Models, false));
         fixture.settle();
 
         let wide_table = table_rect(&fixture);

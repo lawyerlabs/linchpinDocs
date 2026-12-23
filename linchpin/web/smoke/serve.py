@@ -20,6 +20,10 @@ HOST_FILES = ("index.html", "host.js", "host.css")
 
 
 def find_assets(site_dir):
+    manifest = os.path.join(site_dir, "assets.json")
+    if os.path.exists(manifest):  # a bundle (bundle.sh)
+        with open(manifest, encoding="utf-8") as f:
+            return json.load(f)
     js = sorted(f for f in os.listdir(site_dir)
                 if f.startswith("wordcraft-web-") and f.endswith(".js"))
     wasm = sorted(f for f in os.listdir(site_dir) if f.endswith("_bg.wasm"))
@@ -72,25 +76,30 @@ def main():
                 return
             super().do_GET()
 
+        def send_head(self):
+            """A file, or its compressed copy when the browser takes one."""
+            path = self.translate_path(self.path)
+            if path is None:
+                self.send_error(404, "Not Found")
+                return None
+            accepted = [e.split(";")[0].strip() for e in self.headers.get("Accept-Encoding", "").split(",")]
+            for encoding, suffix in (("br", ".br"), ("gzip", ".gz")):
+                if encoding in accepted and os.path.isfile(path + suffix):
+                    f = open(path + suffix, "rb")
+                    self.send_response(200)
+                    self.send_header("Content-Type", self.guess_type(path))
+                    self.send_header("Content-Encoding", encoding)
+                    self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                    self.end_headers()
+                    return f
+            return super().send_head()
+
         def end_headers(self):
             self.send_header("Content-Security-Policy", CSP)
             super().end_headers()
 
         def log_message(self, *args):
             pass
-
-    # SimpleHTTPRequestHandler serves files given by translate_path; guard
-    # against the None (rejected) case by overriding send_head.
-    orig_send_head = Handler.send_head
-
-    def send_head(self):
-        if self.translate_path(self.path) is None and \
-                self.path.split("?", 1)[0] != "/assets.json":
-            self.send_error(404, "Not Found")
-            return None
-        return orig_send_head(self)
-
-    Handler.send_head = send_head
 
     http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
 

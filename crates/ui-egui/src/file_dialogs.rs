@@ -40,7 +40,7 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
 }
 
 /// Whether a file name has a picture suffix offered by the Insert/Change Picture chooser.
-pub(crate) fn is_picture_name(name: &str) -> bool {
+pub fn is_picture_name(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ext)| PICTURES.iter().any(|known| known.eq_ignore_ascii_case(ext)))
 }
 

@@ -44,6 +44,7 @@ pub mod equation_tab;
 pub mod file_dialogs;
 pub mod font_download;
 pub mod format_shape;
+pub mod hosted;
 pub mod i18n;
 pub mod icons;
 pub mod ink;
@@ -458,6 +459,8 @@ pub struct WordApp {
     /// The documents (by id) the missing-fonts download box has been considered for
     /// ([`font_download::tick`]), in every window.
     pub(crate) font_notice_seen: Vec<u64>,
+    /// The editor runs inside a host page ([`hosted`]).
+    pub(crate) hosted: bool,
     /// Whether that box comes up by itself ([`WordApp::tell_about_font_downloads`]).
     pub(crate) font_notices: bool,
     /// Language pack installs, the missing-pack bar ([`language_packs`]).

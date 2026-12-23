@@ -30,6 +30,8 @@ pub struct PdfOptions {
     /// Title / author overrides (default: the document properties).
     pub title: Option<String>,
     pub author: Option<String>,
+    /// The program named as the PDF's creator and producer.
+    pub application: &'static str,
     /// Write a structure tree (tagged PDF, best effort).
     pub tagged: bool,
     /// Show tracked changes as markup (coloured, underlined / struck through).
@@ -97,6 +99,7 @@ impl Default for PdfOptions {
     /// Keep ordinary document export unchanged unless a print layout is requested.
     fn default() -> Self {
         PdfOptions {
+            application: "WordCraft",
             imposition: Default::default(),
             sheet_copies: 1,
             sheet_collate: true,

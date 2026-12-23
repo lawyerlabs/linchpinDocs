@@ -132,7 +132,7 @@ pub(crate) fn close_all(app: &mut WordApp, ctx: &Context) {
 /// Opens the About dialog on `tab`. A second About while one is open opens nothing: the first keeps the input.
 pub(crate) fn open_about(app: &mut WordApp, tab: AboutTab) -> Option<DialogId> {
     // PLAN: assumed `credits::about(tab: AboutTab) -> HostedAbout` (chrome-w12)
-    let about = crate::credits::about(tab);
+    let about = crate::credits::about(tab, app.is_hosted());
     let id = app.dialog_host.open_unless_open(about).ok()?;
     register(app, id, &[DialogHooks { prepare: None, settle: about_settle }]);
     Some(id)

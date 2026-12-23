@@ -40,6 +40,16 @@ pub(super) static BUNDLED: &[&[u8]] = &[
     include_bytes!("../../../../assets/fonts/Inter-Italic.ttf"),
     include_bytes!("../../../../assets/fonts/Inter-BoldItalic.ttf"),
     include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf"),
+    // The browser gives a page no system fonts, so its build brings the metric twin of Times New Roman, the font of
+    // Linchpin's court documents: lines and pages break as they do in Word.
+    #[cfg(target_arch = "wasm32")]
+    include_bytes!("../../../../assets/fonts/LiberationSerif-Regular.ttf"),
+    #[cfg(target_arch = "wasm32")]
+    include_bytes!("../../../../assets/fonts/LiberationSerif-Bold.ttf"),
+    #[cfg(target_arch = "wasm32")]
+    include_bytes!("../../../../assets/fonts/LiberationSerif-Italic.ttf"),
+    #[cfg(target_arch = "wasm32")]
+    include_bytes!("../../../../assets/fonts/LiberationSerif-BoldItalic.ttf"),
 ];
 
 #[derive(Clone)]

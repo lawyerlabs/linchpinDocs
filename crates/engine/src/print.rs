@@ -228,6 +228,7 @@ impl Session {
         let single_plan = self::plan(&single, lay.pages.len(), self.current_pages(&lay))?;
         let paper = imposed_paper(v, &lay, &single_plan.pages)?;
         let opts = wordcraft_pdf::PdfOptions {
+            application: wordcraft_docx::application_name(),
             pages: Some(single_plan.pages),
             imposition: imposition(v)?,
             sheet_copies: plan.copies,

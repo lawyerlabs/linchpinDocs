@@ -215,7 +215,7 @@ fn missing_fonts(app: &mut WordApp, ui: &mut Ui) {
             MenuItem::heading(crate::i18n::tn((count - SHOWN) as u64, "…and {n} more", "…and {n} more")).show(ui);
         }
         Divider::horizontal().show(ui);
-        if missing.iter().any(|f| f.download.is_some()) {
+        if !app.is_hosted() && missing.iter().any(|f| f.download.is_some()) {
             MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "fontDownload"})))
                 .label(tl!("Get the Missing Fonts…").to_string())
                 .show(ui);

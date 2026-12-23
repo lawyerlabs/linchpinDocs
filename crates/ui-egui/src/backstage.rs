@@ -29,8 +29,11 @@ use serde_json::json;
 use crate::WordApp;
 pub(crate) use thumbs::TemplateThumbs;
 
-/// The side menu: page id, label and icon (#1714).
-const PAGES: [(&str, &str, &str); 11] = [
+/// A side-menu page: id, label and icon.
+type Page = (&'static str, &'static str, &'static str);
+
+/// The side menu's pages (#1714).
+const PAGES: [Page; 11] = [
     ("home", "Home", "homeFolder"),
     ("new", "New", "blankPage"),
     ("open", "Open", "open"),
@@ -172,6 +175,9 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
     if !has_document && !works_without_document(&app.ui.backstage_page) {
         app.ui.backstage_page = "home".into();
     }
+    if !app.offers_page(&app.ui.backstage_page) {
+        app.ui.backstage_page = crate::hosted::FIRST_PAGE.into();
+    }
     while let Some((command, _)) = cx.take_command::<BackstagePageCommand>() {
         match command {
             BackstagePageCommand::Back => {
@@ -190,10 +196,11 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
     let page_band = (band - craft::ui::contract::pad_of(&craft::ui::runtime::env::Env::of(ui).tokens, Pad::Page)).max(0.0);
     let choice = MenuChoice::default();
     let current = app.ui.backstage_page.clone();
-    let show_discord = app.ui.show_discord;
+    let show_discord = app.shows_community();
+    let pages: Vec<_> = PAGES.into_iter().filter(|(id, ..)| app.offers_page(id)).collect();
     // The row starts at the reading start, so the side menu is at the right in a mirrored interface.
     let _ = Row::new().fill().show(ui, |ui, _| {
-        side_menu(ui, band, &current, has_document, show_discord, &choice);
+        side_menu(ui, band, &pages, &current, has_document, show_discord, &choice);
         let print = current == "print";
         // Stacked rows' spacing between a page's controls, as production's (Browse… over Browse in WordCraft…).
         // The page stands on the window's background (production's `t.ribbon`, #f9f9f9 light), not the white panel,
@@ -242,7 +249,7 @@ fn page_body(ui: &mut Ui, app: &mut WordApp, page: &str) {
 /// The side menu: Back, one button per page (the page buttons are one inspected region, from which
 /// the keytips take their rects), then About and the community link unless the user turned the
 /// community button off, as the title bar's pill does.
-fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, show_discord: bool, choice: &MenuChoice) {
+fn side_menu(ui: &mut Ui, band: f32, pages: &[Page], current: &str, has_document: bool, show_discord: bool, choice: &MenuChoice) {
     // At least the side menu's width and as tall as the window, About at its foot (production's 200 pt full-height
     // rail); its rows are the side menu place's (production's 38 pt rows of 14 pt names).
     let _ = Stack::new()
@@ -285,7 +292,7 @@ fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, show_dis
                     |overrides| {
                         overrides.values.set(ControlPlace::SideMenu);
                     },
-                    |ui| page_rows(ui, current, has_document, choice),
+                    |ui| page_rows(ui, pages, current, has_document, choice),
                 );
             });
         });
@@ -313,8 +320,8 @@ fn footer_links(ui: &mut Ui, show_discord: bool, choice: &MenuChoice) {
 }
 
 /// The side menu's page rows, one full-width button per page.
-fn page_rows(ui: &mut Ui, current: &str, has_document: bool, choice: &MenuChoice) {
-    for (id, name, icon) in PAGES {
+fn page_rows(ui: &mut Ui, pages: &[Page], current: &str, has_document: bool, choice: &MenuChoice) {
+    for &(id, name, icon) in pages {
         // No document open (#1129): Info, Save, Save As, Print and Export are greyed out.
         let on = has_document || works_without_document(id);
         let row = Button::new(label(name))
@@ -336,7 +343,7 @@ fn page_rows(ui: &mut Ui, current: &str, has_document: bool, choice: &MenuChoice
 /// Opens a side-menu page, as a click on it (or its keytip) does. Without a document only the
 /// pages that work without one open.
 pub(crate) fn go_to_page(app: &mut WordApp, id: &str) {
-    if !app.has_document() && !works_without_document(id) {
+    if !app.offers_page(id) || (!app.has_document() && !works_without_document(id)) {
         return;
     }
     match id {
