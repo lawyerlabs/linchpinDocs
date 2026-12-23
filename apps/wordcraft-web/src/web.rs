@@ -144,6 +144,8 @@ pub fn start() {
                     // The host's name for the user signs this visit's work, but isn't stored as the
                     // browser's own preference, which a visit outside the host would restore.
                     let mut author = None;
+                    // The host's locked text stays locked.
+                    app.session.keep_locks = app_bridge.is_some();
                     if app_bridge.is_some()
                         && let Some(name) = query_param("author")
                     {
