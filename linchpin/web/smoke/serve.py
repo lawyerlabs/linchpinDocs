@@ -74,6 +74,10 @@ def main():
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if self.path == "/favicon.ico":  # browsers ask for it; the test page has no icon
+                self.send_response(204)
+                self.end_headers()
+                return
             super().do_GET()
 
         def send_head(self):

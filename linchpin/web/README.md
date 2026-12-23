@@ -66,7 +66,11 @@ origin, and that the page API has only the calls above. All names in the test ar
 
 ## Download size
 
-Measured 2026-12-22: 117 MB, 40 MB with gzip. Program code is 100 MB of that and built-in data 16 MB.
+The bundle of 2026-12-23 is 127 MB: 29.8 MB with Brotli, 43.9 MB with gzip. Serve the Brotli copy. The
+build of 2026-12-22, before the language data, the added fonts and the hosted mode, was 117 MB, 40 MB
+with gzip. The source files of the English language data are 2.7 MB (1.3 MB with gzip), and the four
+Liberation Serif fonts are 1.5 MB (0.8 MB with gzip).
+
 About 35% of the program code (before `wasm-opt`) is the shared UI library `craft_ui_contract`, mostly
 the same generic functions compiled again for each control. Upstream's web zip grew from 24.8 MB in
 0.19.1 to 41.7 MB in 0.20.0.

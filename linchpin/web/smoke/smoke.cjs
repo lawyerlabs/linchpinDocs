@@ -39,7 +39,7 @@ async function main() {
   const consoleLog = [];
   const external = [];
   const opened = [];
-  page.on('console', (m) => consoleLog.push(m.type() + ': ' + m.text()));
+  page.on('console', (m) => consoleLog.push(`${m.type()}: ${m.text()} ${m.location().url}`));
   page.on('pageerror', (e) => consoleLog.push('ERR ' + e.message));
   page.on('filechooser', () => opened.push('a file chooser'));
   context.on('page', (p) => { if (p !== page) opened.push('a page: ' + p.url()); });
@@ -99,6 +99,7 @@ async function main() {
 
   // Typing, as a person does it.
   await page.mouse.click(640, 560);
+  await page.keyboard.press('Control+Home'); // check_docx.py expects the edit in the first paragraph
   await page.keyboard.type(TYPED);
   check(await until(page, async () => (await text()).includes(TYPED.trim())), 'text typed on the keyboard is in the document');
   if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT });
