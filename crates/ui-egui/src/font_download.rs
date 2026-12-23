@@ -80,7 +80,8 @@ pub(crate) fn rows(app: &mut WordApp) -> Vec<Row> {
 /// The dialog name table's entry for the box (`ui.dialog {"name": "fontDownload"}`): opens it for the shown
 /// document, listing nothing when none of its missing fonts can be downloaded. `None` for another name.
 pub(crate) fn open(app: &mut WordApp, name: &str, _params: &serde_json::Value, parent: Option<DialogId>) -> Option<DialogId> {
-    if name != KEY {
+    // A hosted editor offers no downloads from other sites.
+    if name != KEY || app.is_hosted() {
         return None;
     }
     let font_box = FontBox::new(rows(app), !app.ui.font_download_notice);

@@ -357,6 +357,36 @@ pub fn current() -> Lang {
     CURRENT.get()
 }
 
+thread_local! {
+    /// The name shown in the place of WordCraft's ([`show_product_name`]).
+    static PRODUCT: Cell<Option<&'static str>> = const { Cell::new(None) };
+    /// The texts [`named`] has reworded: one entry for each catalog text that names the app.
+    static NAMED: std::cell::RefCell<std::collections::HashMap<String, &'static str>> = std::cell::RefCell::default();
+}
+
+/// Show `name` wherever the interface names WordCraft (an editor inside a host page). The licence
+/// notice keeps the names it was given.
+pub(crate) fn show_product_name(name: Option<&'static str>) {
+    PRODUCT.set(name);
+    NAMED.with_borrow_mut(std::collections::HashMap::clear);
+}
+
+/// `text` with the product's name in the place of WordCraft's.
+fn named(text: &str) -> &str {
+    match PRODUCT.get() {
+        Some(product) if text.contains("WordCraft") && !text.contains("Apache-2.0") => NAMED.with_borrow_mut(|named| {
+            if let Some(shown) = named.get(text) {
+                return *shown;
+            }
+            // Kept for the thread's life, as the catalogs are: their texts are the only ones here.
+            let shown: &'static str = Box::leak(text.replace("WordCraft", product).into_boxed_str());
+            named.insert(text.to_string(), shown);
+            shown
+        }),
+        _ => text,
+    }
+}
+
 /// The contextual tab has an existing saved/control-channel identity. Keep it separate from
 /// the source text displayed to users, so saved layouts and ui.tab calls keep working.
 fn display_source(source: &str) -> &str {
@@ -391,7 +421,7 @@ pub fn tc<'a>(context: &str, s: &'a str) -> &'a str {
 /// [`tc`] in a given language.
 pub fn trc<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
     let s = display_source(s);
-    lang.i18n().tc(lang.lang, context, s)
+    named(lang.i18n().tc(lang.lang, context, s))
 }
 
 /// `s`'s translation for `context` in the current language, with no fallback to the plain row
@@ -406,7 +436,7 @@ pub fn get<'a>(context: &str, s: &'a str) -> Option<&'a str> {
 /// `s` in `lang`; strings without a translation come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
     let s = display_source(s);
-    lang.i18n().t(lang.lang, s)
+    named(lang.i18n().t(lang.lang, s))
 }
 
 /// A style's name as the interface shows it: built-in styles (`Normal`, `Heading 2`, `TOC 3`) in

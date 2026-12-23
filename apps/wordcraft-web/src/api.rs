@@ -24,10 +24,16 @@ const POLL_MS: i32 = 16;
 
 /// Put `window.wordcraft` on the page and return the queue the app drains each frame (hand it to
 /// `ControlChannel::new`). An existing `window.wordcraft` keeps the functions it already has.
-pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
+///
+/// In a host page (`hosted`) the API is only what the page needs ([`super::page_params::host_may`]):
+/// reading the document's structure and running a few named commands.
+pub fn install(ctx: egui::Context, hosted: bool) -> Receiver<ControlRequest> {
     let (queue, requests) = channel::<ControlRequest>();
     let request: Request = Rc::new(move |method, params| {
         let params = super::page_params::control_params(&method, params);
+        if hosted && !super::page_params::host_may(&method, &params) {
+            return Box::pin(async { json!({"ok": false, "error": "this method isn't available to the host page"}) });
+        }
         let (control, reply) = ControlRequest::new(method, params);
         if queue.send(control).is_err() {
             return Box::pin(async { json!({"ok": false, "error": "the app is not running"}) });
@@ -35,7 +41,9 @@ pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
         ctx.request_repaint();
         Box::pin(wait(reply))
     });
-    if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
+    let all = Methods::default();
+    let methods = if hosted { Methods { execute: all.execute, doc_inspect: all.doc_inspect, ..Methods::NONE } } else { all };
+    if let Err(e) = Rc::new(PageApi::new(APP, methods, request)).install() {
         log::warn!("couldn't install window.{APP}: {e:?}");
     }
     requests

@@ -194,6 +194,7 @@ pub fn strict_report(
 /// its strict check.
 pub(crate) fn pdf_options(opts: &ExportOptions) -> wordcraft_pdf::PdfOptions {
     wordcraft_pdf::PdfOptions {
+        application: wordcraft_docx::application_name(),
         include_markup: opts.markup,
         comments: opts.markup && opts.comments,
         numeral: opts.numeral,

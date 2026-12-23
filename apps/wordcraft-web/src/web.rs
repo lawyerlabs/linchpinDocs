@@ -24,6 +24,8 @@ use wordcraft_ui_egui::{Services, WordApp};
 mod font_store;
 const CANVAS_ID: &str = "wordcraft_canvas";
 const LOADING_ID: &str = "wordcraft_loading";
+/// The product's name in a host page.
+const PRODUCT: &str = wordcraft_ui_egui::hosted::PRODUCT;
 
 pub fn start() {
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
@@ -60,7 +62,10 @@ pub fn start() {
                     }
                     let ctx = cc.egui_ctx.clone();
                     // Fonts the user added on an earlier visit (#582); the app notices them arrive.
-                    font_store::load_all(ctx.clone());
+                    let hosted = app_bridge.is_some();
+                    if !hosted {
+                        font_store::load_all(ctx.clone());
+                    }
 
                     // The clipboard: the browser's paste event feeds it; a late paste (a picture read
                     // asynchronously) arrives through `late_offers`. The pass clock counts frames, so a late
@@ -79,10 +84,16 @@ pub fn start() {
                     let region = wordcraft_ui_egui::i18n::system_region();
 
                     // The stored interface language picks the fonts' script coverage, so the settings open first.
-                    let (settings, report) = crate::prefs::open();
-                    if report.has_problems() {
-                        log::warn!("preferences: {report:?}");
-                    }
+                    // An editor in a host page keeps them in memory: it stores nothing in the browser.
+                    let settings = if hosted {
+                        crate::prefs::in_memory()
+                    } else {
+                        let (settings, report) = crate::prefs::open();
+                        if report.has_problems() {
+                            log::warn!("preferences: {report:?}");
+                        }
+                        settings
+                    };
                     let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
                     let spec = InstallSpec::new(craft::host::target::ShellInfo::current(), Arc::new(NoWindows))
                         .app_id("wordcraft")
@@ -102,8 +113,14 @@ pub fn start() {
                     let files: Arc<dyn Files> =
                         if app_bridge.is_some() { Arc::new(crate::host::HostedFiles::new(browser.clone())) } else { browser.clone() };
 
+                    let app_info = if hosted {
+                        wordcraft_docx::set_application_name(PRODUCT);
+                        craft::host::AppInfo { name: PRODUCT, ..wordcraft_ui_egui::APP }
+                    } else {
+                        wordcraft_ui_egui::APP
+                    };
                     let host = Arc::new(
-                        Host::builder(wordcraft_ui_egui::APP)
+                        Host::builder(app_info)
                             .i18n(wordcraft_ui_egui::i18n::catalogs())
                             .files(files)
                             .settings(Arc::new(settings.clone()))
@@ -119,17 +136,23 @@ pub fn start() {
                     let doc = if sample { wordcraft_engine::sample::sample_document() } else { wordcraft_engine::doc::Document::new() };
                     let mut session = Session::new(doc);
                     session.system_region = region;
-                    session.normal_store = Some(std::sync::Arc::new(NormalStore));
+                    if !hosted {
+                        session.normal_store = Some(std::sync::Arc::new(NormalStore));
+                    }
                     let messages = Rc::new(RefCell::new(Vec::new()));
-                    let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
+                    let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake, hosted);
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());
                     }
-                    let requests = crate::api::install(ctx.clone());
+                    let requests = crate::api::install(ctx.clone(), hosted);
                     let mut app =
                         WordApp::new(session, services).with_host(host).with_settings(settings.clone()).with_control(ControlChannel::new(requests));
                     app.autosave = false;
-                    app.tell_about_font_downloads();
+                    if hosted {
+                        app = app.with_host_page();
+                    } else {
+                        app.tell_about_font_downloads();
+                    }
                     // The first blank document, like every other: the Normal template's formatting
                     // (#4237), on the paper of the region chosen in File › Options, else the
                     // browser's (#838).
@@ -138,22 +161,15 @@ pub fn start() {
                         app.session.set_document(doc);
                     }
                     // No document to show: start on File › Home, as the desktop app does (#766).
-                    if !sample {
+                    // A host page sends the document, so its editor waits on an empty page.
+                    if !sample && !hosted {
                         app.start_screen();
                     }
-                    // The host's name for the user signs this visit's work, but isn't stored as the
-                    // browser's own preference, which a visit outside the host would restore.
-                    let mut author = None;
-                    // The host's locked text stays locked.
-                    app.session.keep_locks = app_bridge.is_some();
-                    if app_bridge.is_some()
-                        && let Some(name) = query_param("author")
-                    {
-                        let own = app.session.author.clone();
+                    // The host's name for the user signs this visit's work.
+                    if hosted && let Some(name) = query_param("author") {
                         crate::host::Bridge::set_author(&mut app, &name);
-                        author = crate::prefs::HostAuthor::new(&app.session.author, &own);
                     }
-                    Ok(Box::new(WebShell { app, sender, messages, settings, author }))
+                    Ok(Box::new(WebShell { app, sender, messages, settings }))
                 }),
             )
             .await;
@@ -167,6 +183,9 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
+                Err(_) if bridge.is_some() => {
+                    el.set_text_content(Some("The editor could not start. It needs a browser with WebGPU or WebGL2."));
+                }
                 Err(e) => el.set_inner_html(&format!("<p>WordCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
             }
         }
@@ -201,8 +220,6 @@ struct WebShell {
     sender: IntakeSender,
     messages: Rc<RefCell<Vec<String>>>,
     settings: SharedSettings<Prefs>,
-    /// Set when a host page named the user: its name is not kept in the stored preferences.
-    author: Option<crate::prefs::HostAuthor>,
 }
 
 impl eframe::App for WebShell {
@@ -215,9 +232,6 @@ impl eframe::App for WebShell {
             self.app.status(msg);
         }
         self.app.logic(ctx);
-        if let Some(author) = &self.author {
-            author.keep_own_author(&self.settings);
-        }
         self.settings.lock().tick(web_time::Instant::now());
     }
 
@@ -227,8 +241,13 @@ impl eframe::App for WebShell {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         for f in std::mem::take(&mut raw.dropped_files) {
             let sender = self.sender.clone();
+            let name = f.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "dropped".into());
+            // Only the host page opens documents in its editor; a person may drop a picture.
+            if self.app.is_hosted() && !wordcraft_ui_egui::file_dialogs::is_picture_name(&name) {
+                self.app.status(wordcraft_ui_egui::i18n::t("Only pictures can be dropped here."));
+                continue;
+            }
             wasm_bindgen_futures::spawn_local(async move {
-                let name = f.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "dropped".into());
                 match f.bytes_async().await {
                     Ok(bytes) => {
                         let file = DroppedFile { path: None, name, bytes: Some(Arc::from(bytes)), handle: None };
@@ -296,15 +315,23 @@ fn listen_for_pasted_pictures(late: LateOffers) -> Result<(), String> {
 }
 
 /// `dirty` is the flag the `beforeunload` guard reads ([`guard_unload`]).
-fn services(host: &Host, ctx: egui::Context, dirty: Rc<Cell<bool>>, messages: Rc<RefCell<Vec<String>>>, intake: FileIntake) -> Services {
+fn services(
+    host: &Host,
+    ctx: egui::Context,
+    dirty: Rc<Cell<bool>>,
+    messages: Rc<RefCell<Vec<String>>>,
+    intake: FileIntake,
+    hosted: bool,
+) -> Services {
     let font_ctx = ctx;
     let font_messages = messages;
     Services {
         print: Some(Spool::new(host.jobs_shared().clone())),
         intake: Some(intake),
         on_dirty: Some(Box::new(move |d| dirty.set(d))),
-        store_font: Some(Box::new(font_store::store)),
-        forget_font: Some(Box::new(font_store::forget)),
+        // Fonts added in a host page's editor last for the visit.
+        store_font: (!hosted).then(|| Box::new(font_store::store) as _),
+        forget_font: (!hosted).then(|| Box::new(font_store::forget) as _),
         load_system_fonts: Some(Box::new(move || {
             load_system_fonts(font_ctx.clone(), font_messages.clone());
         })),

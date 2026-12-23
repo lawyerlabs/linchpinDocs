@@ -34,6 +34,9 @@ impl RibbonPainterRelease {
 /// settings; engine commands answer for themselves; the interface commands that depend on state
 /// (Zotero, link text box, crop) say so; every other `ui.*` command is enabled.
 fn gate(app: &WordApp, id: &str) -> (bool, Option<&'static str>) {
+    if app.hosted_without(id) {
+        return (false, None);
+    }
     if !app.has_document() && !super::commands::works_without_document(id) {
         return (false, None);
     }
@@ -161,6 +164,9 @@ impl CommandStatesCache {
 
 /// Gate check for a command known to live in `app.session.registry` (skips the extra registry lookup).
 fn gate_registered(app: &WordApp, id: &str) -> (bool, Option<&'static str>) {
+    if app.hosted_without(id) {
+        return (false, None);
+    }
     if !app.has_document() && !super::commands::works_without_document(id) {
         return (false, None);
     }

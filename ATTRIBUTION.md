@@ -39,8 +39,13 @@ The UI icons are SVG files in `crates/ui-egui/icons/`, one row each below. Gener
 | `assets/fonts/Inter-Regular.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface (Latin UI/document font, carried over from DesignCraft) |
 | `assets/fonts/Inter-SemiBold.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface (Latin UI/document font, carried over from DesignCraft) |
 | `assets/fonts/JetBrainsMono-Regular.ttf` | The JetBrains Mono Project Authors | https://github.com/JetBrains/JetBrainsMono | OFL-1.1 (`assets/fonts/OFL-JetBrainsMono.txt`) | Open-source typeface (Latin UI/document font, carried over from DesignCraft) |
+| `assets/fonts/LiberationSerif-Bold.ttf` | Google Corporation / Red Hat, Inc. | https://github.com/liberationfonts/liberation-fonts (2.1.5 release, unmodified) | OFL-1.1 (`assets/fonts/OFL-Liberation.txt`) | Open-source typeface, the metric twin of Times New Roman (browser build only) |
+| `assets/fonts/LiberationSerif-BoldItalic.ttf` | Google Corporation / Red Hat, Inc. | https://github.com/liberationfonts/liberation-fonts (2.1.5 release, unmodified) | OFL-1.1 (`assets/fonts/OFL-Liberation.txt`) | Open-source typeface, the metric twin of Times New Roman (browser build only) |
+| `assets/fonts/LiberationSerif-Italic.ttf` | Google Corporation / Red Hat, Inc. | https://github.com/liberationfonts/liberation-fonts (2.1.5 release, unmodified) | OFL-1.1 (`assets/fonts/OFL-Liberation.txt`) | Open-source typeface, the metric twin of Times New Roman (browser build only) |
+| `assets/fonts/LiberationSerif-Regular.ttf` | Google Corporation / Red Hat, Inc. | https://github.com/liberationfonts/liberation-fonts (2.1.5 release, unmodified) | OFL-1.1 (`assets/fonts/OFL-Liberation.txt`) | Open-source typeface, the metric twin of Times New Roman (browser build only) |
 | `assets/fonts/OFL-Inter.txt` | (licence text) | upstream project | — |  |
 | `assets/fonts/OFL-JetBrainsMono.txt` | (licence text) | upstream project | — |  |
+| `assets/fonts/OFL-Liberation.txt` | (licence text) | upstream project | — |  |
 | `assets/fonts/OFL-SourceSans3.txt` | (licence text) | upstream project | — |  |
 | `assets/fonts/OFL-SourceSerif4.txt` | (licence text) | upstream project | — |  |
 | `assets/fonts/SourceSans3-Bold.ttf` | Paul D. Hunt / Frank Grießhammer, Adobe (released as open source) | https://github.com/adobe-fonts/source-sans · https://github.com/adobe-fonts/source-serif | OFL-1.1 (`assets/fonts/OFL-SourceSans3.txt`, `OFL-SourceSerif4.txt`) | Open-source typeface (Latin UI/document font, carried over from DesignCraft) |
