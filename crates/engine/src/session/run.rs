@@ -261,6 +261,16 @@ impl Session {
         {
             result = Err(CmdError::Disabled(format!("{id}: only the editable regions of this protected document can change")));
         }
+        // Content controls locked against editing: their content stays, whatever the command.
+        // Another document (a merge, a comparison) has its own.
+        if !elsewhere
+            && !replaces_document
+            && result.is_ok()
+            && let Some((before, ..)) = &before_doc
+            && let Err(why) = crate::cmd::control_locks::check_after(before, &self.doc)
+        {
+            result = Err(CmdError::Failed(why.to_string()));
+        }
         // The undo baseline includes enforced tracking for a successful command.
         // When the command fails, restore the document's original tracking setting.
         if forced_tracking

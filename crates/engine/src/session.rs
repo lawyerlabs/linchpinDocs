@@ -110,6 +110,9 @@ pub struct Session {
     pub registry: Arc<Registry>,
     /// Author name for comments and tracked changes.
     pub author: String,
+    /// The host keeps the locks of content controls: nobody can unlock or unwrap a locked one.
+    /// Set by a page that embeds the editor (`data-host`).
+    pub keep_locks: bool,
     /// Initials for comments (File › Options › General); empty = the name's initials.
     pub initials: String,
     /// Format Painter: character formatting, eligible paragraph formatting and whether the brush stays on.

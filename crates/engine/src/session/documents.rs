@@ -271,6 +271,8 @@ impl Session {
             clip_history: _,
             registry: _,
             author: _,
+            // Host wiring, for every document.
+            keep_locks: _,
             initials: _,
             painter: _,
             copied_format: _,

@@ -73,8 +73,9 @@ fn locked(s: &mut Session, msg: &str) -> CmdError {
     CmdError::Failed(msg.to_string())
 }
 
-const CANT_DELETE: &str = "This content control can't be deleted.";
-const CANT_EDIT: &str = "The contents of this content control can't be edited.";
+pub(super) const CANT_DELETE: &str = "This content control can't be deleted.";
+pub(super) const CANT_EDIT: &str = "The contents of this content control can't be edited.";
+const CANT_UNLOCK: &str = "This content control can't be unlocked here.";
 
 /// A string param, trimmed to what a control keeps.
 fn short(v: &Value, k: &str) -> Option<String> {
@@ -239,6 +240,12 @@ fn control_near(s: &Session, at: &Pos) -> Option<ControlRange> {
         return s.doc.control_at(&Pos { off: at.off - w, ..at.clone() });
     }
     None
+}
+
+/// Where the host keeps the locks ([`Session::keep_locks`]), a locked control's settings and
+/// wrapper stay too.
+fn check_unlock(s: &mut Session, r: &ControlRange) -> Result<(), CmdError> {
+    if s.keep_locks && r.control.lock != ControlLock::Unlocked { Err(locked(s, CANT_UNLOCK)) } else { Ok(()) }
 }
 
 /// The control a command acts on: `control` (a tag or title) in the caret's story, else the one
@@ -630,6 +637,7 @@ fn apply_kind_properties(c: &mut ContentControl, v: &Value) -> Option<String> {
 
 fn properties(s: &mut Session, v: &Value) -> CmdResult {
     let r = target(s, v)?;
+    check_unlock(s, &r)?;
     let mut c = r.control.clone();
     let mut content: Option<String> = None;
     if let Some(t) = short(v, "title") {
@@ -745,6 +753,7 @@ fn after(end: &Pos) -> Pos {
 
 fn remove_control(s: &mut Session, v: &Value) -> CmdResult {
     let r = target(s, v)?;
+    check_unlock(s, &r)?;
     if !r.control.lock.can_delete() {
         return Err(locked(s, CANT_DELETE));
     }

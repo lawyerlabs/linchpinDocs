@@ -7,6 +7,7 @@ pub mod chart;
 pub mod citations;
 pub mod column;
 pub mod connectors;
+pub(crate) mod control_locks;
 pub mod controls;
 pub mod defaults;
 pub mod design;
