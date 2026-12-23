@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Stdlib-only smoke server: 127.0.0.1 only.
+
+Usage: python3 serve.py <port> <site-dir> <fixture-path> [host-dir]
+
+Serves the built site dir, the host files (index.html, host.js, host.css),
+a generated /assets.json (hashed Trunk .js / _bg.wasm names found in the
+site dir), and the DOCX fixture at /fixture.docx. Only those listed files
+may be served from outside the site dir; path traversal is rejected.
+Every response carries the Content-Security-Policy below.
+"""
+import http.server
+import json
+import os
+import sys
+
+CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+
+HOST_FILES = ("index.html", "host.js", "host.css")
+
+
+def find_assets(site_dir):
+    js = sorted(f for f in os.listdir(site_dir)
+                if f.startswith("wordcraft-web-") and f.endswith(".js"))
+    wasm = sorted(f for f in os.listdir(site_dir) if f.endswith("_bg.wasm"))
+    if not js or not wasm:
+        raise SystemExit(
+            f"error: no wordcraft-web-*.js / *_bg.wasm found in {site_dir} "
+            "(run linchpin/web/build.sh first)")
+    return {"js": js[0], "wasm": wasm[0]}
+
+
+def main():
+    if len(sys.argv) < 4:
+        raise SystemExit("usage: python3 serve.py <port> <site-dir> <fixture-path> [host-dir]")
+    port = int(sys.argv[1])
+    site_dir = os.path.realpath(sys.argv[2])
+    fixture = os.path.realpath(sys.argv[3])
+    host_dir = os.path.realpath(sys.argv[4]) if len(sys.argv) > 4 else os.path.realpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "host"))
+    assets = find_assets(site_dir)
+
+    # The only files allowed to be served from outside the site dir.
+    outside = {"/fixture.docx": fixture}
+    for name in HOST_FILES:
+        outside["/" + name] = os.path.join(host_dir, name)
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def translate_path(self, path):
+            clean = path.split("?", 1)[0].split("#", 1)[0]
+            if clean == "/assets.json":
+                return None  # handled in do_GET
+            if clean in outside:
+                return outside[clean]
+            # Anything else must stay inside the site dir.
+            rel = clean.lstrip("/")
+            if ".." in rel.split("/"):
+                return None
+            candidate = os.path.realpath(os.path.join(site_dir, rel))
+            if candidate != site_dir and not candidate.startswith(site_dir + os.sep):
+                return None
+            return candidate
+
+        def do_GET(self):
+            if self.path.split("?", 1)[0] == "/assets.json":
+                body = json.dumps(assets).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            super().do_GET()
+
+        def end_headers(self):
+            self.send_header("Content-Security-Policy", CSP)
+            super().end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    # SimpleHTTPRequestHandler serves files given by translate_path; guard
+    # against the None (rejected) case by overriding send_head.
+    orig_send_head = Handler.send_head
+
+    def send_head(self):
+        if self.translate_path(self.path) is None and \
+                self.path.split("?", 1)[0] != "/assets.json":
+            self.send_error(404, "Not Found")
+            return None
+        return orig_send_head(self)
+
+    Handler.send_head = send_head
+
+    http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
