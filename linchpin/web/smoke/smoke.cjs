@@ -79,7 +79,7 @@ async function main() {
   check(await until(page, async () => (await text()).includes('SAMPLE PLAINTIFF')), 'the document opened in the editor');
   const openMs = Date.now() - sent;
 
-  // The page API: reading the document and three commands, nothing else.
+  // The page API: reading the document and four commands, nothing else.
   const api = await page.evaluate(async () => {
     const tries = {};
     const attempt = async (name, call) => {
@@ -87,6 +87,7 @@ async function main() {
     };
     await attempt('text.insert', () => window.wordcraft.execute('text.insert', { text: 'INJECTED' }));
     await attempt('tools.macros', () => window.wordcraft.execute('tools.macros', {}));
+    await attempt('insert.link to a script', () => window.wordcraft.execute('insert.link', { url: 'javascript:alert(1)', text: 'INJECTED' }));
     await attempt('ui.discord', () => window.wordcraft.execute('ui.discord', {}));
     await attempt('ui.screenshot', () => window.wordcraft.request('ui.screenshot', {}));
     await attempt('engine.commands', () => window.wordcraft.request('engine.commands', {}));
@@ -136,6 +137,8 @@ async function main() {
   check(await until(page, async () => (await saves()) > beforePdf, 120), 'the host page can ask for a PDF');
   const pdf = await page.evaluate(() => window.__saves[window.__saves.length - 1]);
   check(pdf.name.endsWith('.pdf') && Buffer.from(pdf.bytes).subarray(0, 5).toString() === '%PDF-', `the PDF arrives as a PDF file (${pdf.name})`);
+  await page.evaluate(() => window.wordcraft.execute('insert.link', { url: 'https://example.org/case', text: 'A v. B' }));
+  check(await until(page, async () => (await text()).includes('A v. B')), 'the host page can insert text with a secure web link');
   const memoryBytes = await page.evaluate(() => (window.editorMemoryBytes ? window.editorMemoryBytes() : 0));
 
   // Nothing stays in the browser: read again after the editor is gone, from an empty page of its origin.
