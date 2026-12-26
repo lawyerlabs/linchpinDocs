@@ -73,6 +73,8 @@ pub struct ExportOptions {
     /// face can draw, a picture that is missing or can't be decoded); else the save fails with
     /// `strict: …` (#6005). Ignored for other formats.
     pub strict: bool,
+    /// A PDF leaves out the prompts of a host page that nobody replaced (a hosted editor only).
+    pub hide_prompts: bool,
 }
 
 /// A document password: wiped from memory when dropped, never printed (`Debug` shows `***`).

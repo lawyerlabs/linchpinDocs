@@ -40,7 +40,10 @@ A page hosts the editor with `data-host="page"` on the canvas (see `host/`). The
 - shows the name Linchpin, and keeps the licence notices in Help;
 - checks spelling as Canadian English when a document names no language;
 - gives the page two calls: `window.wordcraft.docInspect()`, and `window.wordcraft.execute()` for
-  `file.save`, `file.exportPdf` and `edit.goto`.
+  `file.save`, `file.exportPdf`, `edit.goto`, and `insert.link` with only `url` (`https://`) and
+  `text` (one line);
+- leaves out of a PDF each prompt that nobody replaced. A prompt is a placeholder control with a tag
+  that starts with `prompt:`. The document does not change.
 
 A person can still open a web link that is in the document, in a new tab.
 

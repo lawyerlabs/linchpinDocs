@@ -54,7 +54,10 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
         return Err(CmdError::Params("`url` must be non-empty and at most 4096 UTF-8 bytes".into()));
     }
     let style = Some("Hyperlink".to_string());
-    if s.sel.is_collapsed() {
+    // shortcut: local until it goes upstream. A link at a prompt replaces the prompt, as typing does.
+    let at_prompt = s.sel.is_collapsed() && s.doc.control_at(&s.sel.focus).is_some_and(|r| r.control.showing_placeholder);
+    let retyped = if at_prompt { Some(p::str(v, "text").unwrap_or(&label).to_string()) } else { retyped_text(s, v) };
+    if s.sel.is_collapsed() && !at_prompt {
         let text = p::str(v, "text").unwrap_or(&label).to_string();
         let mut props = s.typing_props();
         props.link = Some(url.clone());
@@ -63,7 +66,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
         let end = s.doc.insert_text(&at, &text, &props)?;
         s.sel = Selection::caret(end);
         s.pending = Some(CharProps::default());
-    } else if let Some(text) = retyped_text(s, v) {
+    } else if let Some(text) = retyped {
         // Text to display changed: the selection is retyped with it, then linked (as in Word).
         crate::cmd::paste_text(s, &text)?;
         let end = s.sel.focus.clone();

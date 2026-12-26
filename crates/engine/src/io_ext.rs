@@ -140,6 +140,8 @@ pub(crate) fn export_pdf(
     opts: &crate::io::ExportOptions,
     inspect: impl FnOnce(&wordcraft_layout::DocLayout),
 ) -> Result<Vec<u8>, String> {
+    let clean = if opts.hide_prompts { crate::prompts::without_prompts(doc)? } else { None };
+    let doc = clean.as_ref().unwrap_or(doc);
     // Output shows the fields Word fills in as it prints.
     let out = crate::cmd::references::output_fields(doc);
     let doc = out.as_ref().unwrap_or(doc);
