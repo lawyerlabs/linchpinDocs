@@ -43,6 +43,8 @@ fn no_command_changes_locked_content() {
         ("text.insert", json!({"text": "X"}), caret(1, end)),
         ("edit.paste", json!({"text": "X"}), caret(0, 0)),
         ("edit.paste", json!({"text": "X"}), caret(1, end)),
+        ("insert.link", json!({"url": "https://example.org/", "text": "X"}), caret(0, w + 2)),
+        ("insert.link", json!({"url": "https://example.org/", "text": "X"}), caret(2, 4 + w + 2)),
         ("insert.table", json!({"rows": 2, "cols": 2}), caret(0, w + 2)),
         ("insert.table", json!({"rows": 2, "cols": 2}), caret(2, 4 + w + 2)),
         ("format.bold", json!({"value": true}), ((0, w), (0, w + 5))),
@@ -138,4 +140,55 @@ fn a_host_can_keep_the_locks() {
     s.sel = Selection::caret(Pos::body(0, OBJ.len_utf8()));
     run(&mut s, "text.insert", json!({"text": "X"}));
     assert_eq!(text(&s), "XCourt\nTitle\nThe facts here.");
+}
+
+#[test]
+fn a_link_at_a_prompt_replaces_the_prompt_in_one_undo_step() {
+    let mut s = Session::new(Document::from_text("See  here."));
+    s.sel = Selection::caret(Pos::body(0, 4));
+    run(&mut s, "developer.richText", json!({"tag": "prompt"}));
+    run(&mut s, "developer.properties", json!({"control": "prompt", "placeholder": "State the case."}));
+    let prompt = text(&s);
+    assert!(prompt.len() > "See  here.".len(), "{prompt}");
+    let (before, undo) = (s.doc.clone(), s.undo_depth());
+    s.sel = Selection::caret(Pos::body(0, 4 + OBJ.len_utf8() + 2));
+    run(&mut s, "insert.link", json!({"url": "https://example.org/", "text": "A v. B"}));
+    assert_eq!(text(&s), "See A v. B here.");
+    assert_eq!(s.undo_depth(), undo + 1);
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(text(&s), prompt);
+    assert_eq!(s.doc.body, before.body);
+}
+
+#[test]
+fn a_hosted_pdf_leaves_out_the_prompts_and_the_document_keeps_them() {
+    let pdf_size = |s: &Session, print: bool| {
+        let opts = crate::cmd::file::export_options(s, &json!({}));
+        let bytes = if print { s.print_pdf(&json!({})).unwrap().0 } else { crate::io::save_bytes_with("a.pdf", &s.doc, None, &opts).unwrap() };
+        assert!(bytes.starts_with(b"%PDF-"));
+        bytes.len()
+    };
+    let mut s = Session::new(Document::from_text("First.\n\nLast."));
+    s.sel = Selection::caret(Pos::body(1, 0));
+    run(&mut s, "developer.richText", json!({"tag": "prompt:case"}));
+    run(&mut s, "developer.properties", json!({"control": "prompt:case", "placeholder": "State the case."}));
+    assert_eq!(text(&s), "First.\nState the case.\nLast.");
+
+    let before = s.doc.clone();
+    let clean = crate::prompts::without_prompts(&s.doc).unwrap().unwrap();
+    assert_eq!(clean.plain_text(StoryRef::Body), "First.\nLast.");
+    assert_eq!(crate::prompts::without_prompts(&clean).unwrap(), None);
+    // Only a hosted editor leaves them out, in a saved PDF and in a print job.
+    for print in [false, true] {
+        s.keep_locks = false;
+        let shown = pdf_size(&s, print);
+        s.keep_locks = true;
+        assert!(pdf_size(&s, print) < shown);
+    }
+    assert_eq!(s.doc, before);
+    // Text that a person wrote in place of the prompt stays.
+    s.sel = Selection::caret(Pos::body(1, OBJ.len_utf8()));
+    run(&mut s, "text.insert", json!({"text": "The case."}));
+    let text = crate::prompts::without_prompts(&s.doc).unwrap().unwrap_or_else(|| s.doc.clone()).plain_text(StoryRef::Body).replace(OBJ, "");
+    assert_eq!(text, "First.\nThe case.\nLast.");
 }

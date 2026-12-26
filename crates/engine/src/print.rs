@@ -219,8 +219,10 @@ impl Session {
         }
         // Print Markup (File › Print) decides whether tracked changes and comments print.
         let markup = crate::cmd::file::export_options(self, v);
-        let out = crate::cmd::references::output_fields(&self.doc);
-        let doc = out.as_ref().unwrap_or(&self.doc);
+        let clean = if markup.hide_prompts { crate::prompts::without_prompts(&self.doc).map_err(CmdError::Failed)? } else { None };
+        let doc = clean.as_ref().unwrap_or(&self.doc);
+        let out = crate::cmd::references::output_fields(doc);
+        let doc = out.as_ref().unwrap_or(doc);
         let lay = self.output_layout_of(doc, markup.markup, !markup.markup);
         let plan = plan(v, lay.pages.len(), self.current_pages(&lay))?;
         let mut single = v.clone();

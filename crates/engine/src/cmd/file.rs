@@ -547,6 +547,7 @@ pub fn export_options(s: &Session, v: &Value) -> crate::io::ExportOptions {
         numeral: s.view.numeral.resolve(crate::session::system_locale()),
         revisions: s.prefs.markup.clone(),
         strict: p::bool(v, "strict").unwrap_or(false),
+        hide_prompts: s.keep_locks,
     }
 }
 

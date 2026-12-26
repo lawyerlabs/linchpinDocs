@@ -22,6 +22,7 @@ pub mod normal_template;
 pub mod packs;
 pub(crate) mod prefs;
 pub mod print;
+mod prompts;
 pub mod recovery;
 pub mod ribbon;
 pub mod sample;
