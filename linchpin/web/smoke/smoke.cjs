@@ -35,6 +35,8 @@ async function main() {
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  // Chrome gives this permission to the page in front. A browser without a window does not.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const page = await context.newPage();
   const consoleLog = [];
   const external = [];
@@ -103,6 +105,15 @@ async function main() {
   await page.keyboard.press('Control+Home'); // check_docx.py expects the edit in the first paragraph
   await page.keyboard.type(TYPED);
   check(await until(page, async () => (await text()).includes(TYPED.trim())), 'text typed on the keyboard is in the document');
+  // A copy and a paste, both with the keys: a page cannot read the clipboard outside a paste event.
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Control+v');
+  check(await until(page, async () => (await text()).includes(`"${TYPED}ONTARIO${TYPED}\\n`)), 'copied text is pasted one time');
+  await page.keyboard.press('Control+z');
+  check(await until(page, async () => !(await text()).includes(`ONTARIO${TYPED}`)), 'Undo removes the pasted text');
   if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT });
 
   // Keys and drops that would put another document in its place.
