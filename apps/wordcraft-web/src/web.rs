@@ -22,6 +22,10 @@ use wordcraft_ui_egui::prefs::Prefs;
 use wordcraft_ui_egui::{Services, WordApp};
 
 mod font_store;
+mod paste_events;
+
+use paste_events::PasteEvents;
+
 const CANVAS_ID: &str = "wordcraft_canvas";
 const LOADING_ID: &str = "wordcraft_loading";
 /// The product's name in a host page.
@@ -78,6 +82,7 @@ pub fn start() {
                     if let Err(e) = listen_for_pasted_pictures(late_offers) {
                         log::error!("pasting pictures is unavailable: {e}");
                     }
+                    let pastes = PasteEvents::new(event_clipboard);
 
                     // The browser's locale picks the new document's paper, the units and the
                     // decimal separator (#838).
@@ -98,7 +103,7 @@ pub fn start() {
                     let spec = InstallSpec::new(craft::host::target::ShellInfo::current(), Arc::new(NoWindows))
                         .app_id("wordcraft")
                         .system(SystemReader::start(waker(&ctx)))
-                        .clipboard(Clipboard::new(event_clipboard));
+                        .clipboard(Clipboard::new(pastes.clone()));
                     if let Err(e) = embed::install(&ctx, spec, &wordcraft_ui_egui::ui_fonts(lang)) {
                         log::error!("wordcraft-web: the UI runtime did not install: {e:?}");
                     }
@@ -169,7 +174,7 @@ pub fn start() {
                     if hosted && let Some(name) = query_param("author") {
                         crate::host::Bridge::set_author(&mut app, &name);
                     }
-                    Ok(Box::new(WebShell { app, sender, messages, settings }))
+                    Ok(Box::new(WebShell { app, sender, messages, settings, pastes }))
                 }),
             )
             .await;
@@ -220,6 +225,7 @@ struct WebShell {
     sender: IntakeSender,
     messages: Rc<RefCell<Vec<String>>>,
     settings: SharedSettings<Prefs>,
+    pastes: PasteEvents,
 }
 
 impl eframe::App for WebShell {
@@ -258,6 +264,7 @@ impl eframe::App for WebShell {
             });
         }
         embed::before_input(ctx, |out| self.app.frame_input(out));
+        self.pastes.offer_text(&raw.events);
     }
 
     /// Draws the app.
@@ -275,7 +282,7 @@ const MAX_PASTED_PICTURES: u32 = 20;
 /// Pasting a picture (#45): eframe's paste handler only reads text, so a clipboard holding just
 /// pictures (a screenshot, a browser's Copy Image) is read here and offered to the clipboard as a
 /// late paste; the app inserts it only when the page is the edit target (#1349). A clipboard with
-/// text is left to eframe.
+/// text is left to eframe and [`PasteEvents`].
 fn listen_for_pasted_pictures(late: LateOffers) -> Result<(), String> {
     let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
     let late = Rc::new(late);
